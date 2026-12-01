@@ -17,7 +17,12 @@ function changeSchool() {
   track.replaceChildren(new Option('전체 전형', ''));
   for (const name of Object.keys(entry.tracks)) track.add(new Option(name, name));
   query.value = '';
-  sources.replaceChildren('출처  대입정보포털 어디가');
+  sources.replaceChildren();
+  if (!entry.code) {
+    render();
+    return;
+  }
+  sources.append('출처  대입정보포털 어디가');
   for (const year of years) {
     const link = element('a', year + '학년도');
     link.href = 'https://www.adiga.kr/ucp/uvt/uni/univDetailSelection.do?menuId=PCUVTINF2000&searchSyr=' + (year + 1) + '&unvCd=' + entry.code;
@@ -72,7 +77,7 @@ function render() {
 }
 async function start() {
   try {
-    const response = await fetch('cuts.json?v=20261201-2');
+    const response = await fetch('cuts.json?v=20261201-3');
     if (!response.ok) throw new Error('data');
     dataset = await response.json();
     if (!Object.keys(dataset).length) {
