@@ -1,1 +1,15 @@
-.cut-page{padding-block:42px 72px;color:#152439}.cut-page .back,.cut-page #sources a{color:#235dad;text-decoration:underline;text-underline-offset:3px}.cut-page h1{margin:20px 0 32px;font-size:clamp(1.8rem,4vw,3.4rem);letter-spacing:-.055em;line-height:1.15}.controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:16px;padding:22px;background:#f4f7fb;border-radius:12px}.controls label{display:grid;gap:7px;font-size:.87rem;font-weight:650}.controls input,.controls select{font:inherit;font-size:1rem;border:1px solid #aab9cb;border-radius:6px;padding:.65rem;background:white;color:#152439;width:100%;min-width:0}.cut-page #status,.cut-page .legend,.cut-page #sources{font-size:.9rem;color:#46576a;margin:18px 0}.cut-page #sources a{margin-inline-start:.65rem}.cut-page h2{font-size:1.26rem;margin:28px 0 12px}.cut-page table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}.cut-page th,.cut-page td{padding:9px 6px;text-align:center;border-bottom:1px solid #dbe3ec;overflow-wrap:anywhere}.cut-page thead{background:#edf3fa;color:#314e70}.cut-page th:first-child{width:43%;text-align:left}.cut-page tbody th{font-weight:500}.cut-page small{display:block;color:#596a7a;font-size:.72rem}.cut-page .empty{color:#687482}@media(max-width:600px){.cut-page{padding-block:25px 45px}.controls{grid-template-columns:1fr 1fr;gap:10px;padding:12px}.controls label:last-child{grid-column:1/-1}.cut-page th:first-child{width:37%}.cut-page table{font-size:.88rem}}
+@scope (.legacy-content) {
+  .cuts .subject-controls { grid-template-columns: 1fr 1fr 1.3fr; }
+  .cuts .subject-table { min-width: 0; font-variant-numeric: tabular-nums; }
+  .cuts .subject-table th:first-child { width: 40%; }
+  .cuts .subject-table td, .cuts .subject-table thead th:not(:first-child) { text-align: center; }
+  .cuts small { display: block; color: var(--muted); }
+  .cuts #results h2 { margin: 24px 0 12px; }
+  .cuts #sources a { margin-inline-start: .75em; }
+  @media (max-width: 700px) {
+    .cuts .subject-controls { grid-template-columns: 1fr 1fr; }
+    .cuts .subject-controls label:first-child { grid-column: auto; }
+    .cuts .subject-controls label:last-child { grid-column: 1 / -1; }
+    .cuts .subject-table th, .cuts .subject-table td { padding: 9px 6px; }
+  }
+}

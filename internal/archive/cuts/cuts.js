@@ -35,6 +35,7 @@ function render() {
     if (!matches.length) continue;
     const title = element('h2', name);
     const table = element('table');
+    table.className = 'subject-table';
     table.setAttribute('aria-label', school.value + ' ' + name + ' 등급컷');
     const head = table.createTHead().insertRow();
     for (const label of ['모집단위', ...years]) {
@@ -58,14 +59,20 @@ function render() {
         }
       }
     }
-    results.append(title, table);
+    const wrap = element('div');
+    wrap.className = 'subject-table-wrap';
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', name + ' 결과표');
+    wrap.append(table);
+    results.append(title, wrap);
     count += matches.length;
   }
   statusLine.textContent = count ? school.value + ' · 전형별 모집단위 ' + count + '건' : '해당하는 모집단위가 없습니다.';
 }
 async function start() {
   try {
-    const response = await fetch('cuts.json');
+    const response = await fetch('cuts.json?v=20261201-2');
     if (!response.ok) throw new Error('data');
     dataset = await response.json();
     if (!Object.keys(dataset).length) {
