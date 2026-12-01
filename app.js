@@ -25,7 +25,77 @@
     <div class="entrance-bottom"><button class="scroll-entry" id="scroll-entry" type="button">한 번 스크롤하거나 눌러서 입장 <span aria-hidden="true">↓</span></button><button id="about-button" type="button" aria-haspopup="dialog">사이트 소개 <span aria-hidden="true">＋</span></button></div>
     <p class="media-status" id="media-status" role="status"></p>
   </section><section id="home-panel" class="home-panel" aria-label="입시 메뉴 홈" hidden inert>${home(true)}</section>`; }
-  function home(embedded=false) { return `<div class="page-wrap home-layout"><section class="home-intro"><p class="eyebrow">AHNTIBODY'S ADMISSIONS ATLAS</p><h1 id="${embedded?'home-title':'page-title'}" tabindex="-1">필요한 입시 정보를<br>한곳에서 확인하세요.</h1><p class="lead">학생 맞춤형 진학 지도 플랫폼</p></section><section aria-labelledby="menu-title"><div class="section-top"><h2 id="menu-title">CONTENTS</h2><span>원하는 항목을 선택하세요</span></div><div class="menu-grid">${sections.map(s=>`<a class="menu-card" href="#${s.id}"><span class="index">${s.no}</span><h2>${s.name}</h2><p>${s.desc}</p><span class="card-end"><span${s.id==='simulation'?' class="soon"':''}>${s.meta}</span><b aria-hidden="true">↗</b></span></a>`).join('')}</div></section><section class="updates" aria-labelledby="updates-title"><h2 id="updates-title">최근 반영</h2><div class="updates-list">${external('grades/#semester','<span><time datetime="2026-10-29">2026.10.29</time></span>학기별 목표 성적 시뮬레이션 개편 ↗')}${external('regular/','<span><time datetime="2026-10-23">2026.10.23</time></span>정시 성적 분석과 목표 설정 추가 ↗')}${external('archive/subjects/','<span><time datetime="2026-10-23">2026.10.23</time></span>47개 대학 권장과목 찾기 추가 ↗')}</div></section></div>`; }
+  const initialUpdates = [
+    {key:'cuts', date:'2026-12-01', title:'주요대학 3개년 수시 등급컷 추가'},
+    {key:'grades', date:'2026-10-29', title:'학기별 목표 성적 시뮬레이션 개편'},
+    {key:'regular', date:'2026-10-23', title:'정시 성적 분석과 목표 설정 추가'}
+  ];
+  const feedKey = 'ataa-recent-updates-v1';
+  const initialRevision = '01255f4a24a1b11ef26e72082c8ac72606ec3e17';
+  let recentUpdates = initialUpdates;
+  let lastCheck = 0;
+  let checkingUpdates = false;
+  try {
+    const cached = JSON.parse(localStorage.getItem(feedKey));
+    if (cached && Array.isArray(cached.items) && cached.items.length === 3 &&
+        cached.items.every(item => typeof item.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date))) {
+      recentUpdates = cached.items;
+      lastCheck = Number(cached.checked) || 0;
+    }
+  } catch {}
+  function updateRows() {
+    return recentUpdates.map(({date,title}) => `<div class="update-item" role="listitem"><time datetime="${escape(date)}">${escape(date.replaceAll('-','.'))}</time>${escape(title)}</div>`).join('');
+  }
+  function describeUpdate(files, subject) {
+    const paths = files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
+      .filter(path => !path.startsWith('.') && !/\.(md|txt|lock)$/i.test(path) && !/^(tests?|scripts)\//.test(path));
+    if (!paths.length) return [];
+    const categories = [
+      ['cuts', /archive\/cuts|(?:cutoff|grade-cuts)/i, '주요대학 3개년 수시 등급컷'],
+      ['subjects', /archive\/subjects|recommended.subject/i, '대학별 권장과목'],
+      ['grades', /internal\/grades\/|semester/i, '수시 내신 설계'],
+      ['regular', /regular/i, '정시 성적 분석'],
+      ['analysis', /analysis|^data\.js$/, '대학별 전형 분석'],
+      ['simulation', /simulation/i, '원서 접수 시뮬레이션']
+    ];
+    const matches = categories.filter(([,pattern]) => paths.some(path => pattern.test(path)));
+    if (/[가-힣]/.test(subject)) return [{key:matches.length === 1 ? matches[0][0] : subject, title:subject.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i,'')}];
+    if (matches.length) return matches.map(([key,,name]) => ({key,title:name+' 업데이트'}));
+    return [{key:'site',title:'사이트 화면 및 기능 업데이트'}];
+  }
+  async function checkRecentUpdates() {
+    if (checkingUpdates || Date.now() - lastCheck < 300000) return;
+    checkingUpdates = true;
+    const api = 'https://api.github.com/repos/ahntibody87/admissions-atlas-next/commits';
+    async function read(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('feed unavailable');
+      return response.json();
+    }
+    try {
+      const commits = await read(api+'?sha=main&per_page=30');
+      const items = [];
+      const seen = new Set();
+      for (const {sha,commit} of commits) {
+        if (sha === initialRevision || items.length >= 3) break;
+        const subject = commit.message.split('\n')[0].trim();
+        if (subject === 'Automate home update notices' || /^Merge (pull request|branch|remote-tracking)/.test(subject)) continue;
+        const detail = await read(api+'/'+sha);
+        const date = new Date(Date.parse(commit.committer.date)+9*3600000).toISOString().slice(0,10);
+        for (const item of describeUpdate(detail.files,subject)) {
+          if (!seen.has(item.key)) items.push({...item,date});
+          seen.add(item.key);
+        }
+      }
+      recentUpdates = [...items,...initialUpdates.filter(item => !seen.has(item.key))].slice(0,3);
+      lastCheck = Date.now();
+      const list = app.querySelector('.updates-list');
+      if (list) list.innerHTML = updateRows();
+      try { localStorage.setItem(feedKey,JSON.stringify({items:recentUpdates,checked:lastCheck})); } catch {}
+    } catch { /* Keep the latest available notices when GitHub is unreachable. */ }
+    finally { checkingUpdates = false; }
+  }
+  function home(embedded=false) { return `<div class="page-wrap home-layout"><section class="home-intro"><p class="eyebrow">AHNTIBODY'S ADMISSIONS ATLAS</p><h1 id="${embedded?'home-title':'page-title'}" tabindex="-1">필요한 입시 정보를<br>한곳에서 확인하세요.</h1><p class="lead">학생 맞춤형 진학 지도 플랫폼</p></section><section aria-labelledby="menu-title"><div class="section-top"><h2 id="menu-title">CONTENTS</h2><span>원하는 항목을 선택하세요</span></div><div class="menu-grid">${sections.map(s=>`<a class="menu-card" href="#${s.id}"><span class="index">${s.no}</span><h2>${s.name}</h2><p>${s.desc}</p><span class="card-end"><span${s.id==='simulation'?' class="soon"':''}>${s.meta}</span><b aria-hidden="true">↗</b></span></a>`).join('')}</div></section><section class="updates" aria-labelledby="updates-title"><h2 id="updates-title">최근 반영</h2><div class="updates-list" role="list">${updateRows()}</div></section></div>`; }
 
   // University initials preserved from the original ATAA directory.
   const universityCardCodes={"konkuk":"KU","kyungpook":"KNU","kyunghee":"KHU","keimyung":"KMU","korea":"KU","kookmin":"KMU","dankook":"DKU","dongguk":"DGU","pukyong":"PKNU","pusan":"PNU","sogang":"SGU","snu":"SNU","uos":"UOS","skku":"SKKU","sejong":"SJU","sookmyung":"SMU","soongsil":"SSU","yonsei":"YU","yeungnam":"YU","ewha":"EWHA","chonnam":"CNU","jbnu":"JBNU","chungang":"CAU","chungnam":"CNU","chungbuk":"CBNU","hufs":"HUFS","kmou":"KMOU","hanyang":"HYU","hongik":"HIU"};
@@ -68,6 +138,7 @@
     document.body.dataset.view=view;document.body.dataset.stage=stage;
     document.body.classList.toggle('landing-session',view==='intro');
     app.innerHTML=renderers[view]();
+    if (app.querySelector('.updates-list')) checkRecentUpdates();
     document.title=`ATAA · ${view==='intro'?'입장':view==='home'?'대입 나침반':sections.find(s=>s.id===view).name}`;
     closeMenu();
     if(view==='analysis') {renderUniversities();document.querySelector('#university-search').addEventListener('input',e=>{query=e.target.value;renderUniversities();});}
