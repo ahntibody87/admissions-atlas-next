@@ -19,4 +19,4 @@
 
 ## 현재 입장 화면
 
-도서관 내부 이미지를 바탕으로 제작한 15초 영상은 `library-walk.mp4`입니다. 첫 장면과 마지막 장면은 각각 `library-poster.jpg`, `library-still.jpg`로 표시하며, 마지막 장면에서 바닥의 빛과 그림자는 `library-light.mp4`로 재생합니다.
+도서관 내부 이미지를 바탕으로 제작한 15초 영상은 `library-walk.mp4`입니다. 첫 장면과 마지막 장면은 각각 `library-poster.jpg`, `library-still.jpg`로 표시합니다. 영상이 끝나면 마지막 장면을 정지 화면으로 유지합니다.

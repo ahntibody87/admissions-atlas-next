@@ -19,7 +19,7 @@
   function intro() { return `<section class="entrance" aria-labelledby="page-title">
     <div class="entrance-top"><div class="header-inner"><a class="brand" href="#intro" aria-label="ATAA 입장 화면">${brand()}</a><span>AHNTIBODY'S ADMISSIONS ATLAS</span></div></div>
     <button class="entry-surface" id="enter" type="button" aria-label="캠퍼스 영상 전체 화면으로 보기">
-      <span class="video-window"><img class="campus-poster" src="assets/library-poster.jpg" alt="" fetchpriority="high"><video id="campus-video" muted playsinline preload="metadata" poster="assets/library-poster.jpg" aria-hidden="true"><source src="assets/library-walk.mp4" type="video/mp4"></video><img class="library-still" src="assets/library-still.jpg" alt=""><video class="library-ambient" src="assets/library-light.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+      <span class="video-window"><img class="campus-poster" src="assets/library-poster.jpg" alt="" fetchpriority="high"><video id="campus-video" muted playsinline preload="metadata" poster="assets/library-poster.jpg" aria-hidden="true"><source src="assets/library-walk.mp4" type="video/mp4"></video><img class="library-still" src="assets/library-still.jpg" alt="">
       <span class="entrance-copy"><span class="intro-title" id="page-title" role="heading" aria-level="1" tabindex="-1"><span>학생 맞춤형</span><span>진학 지도 플랫폼</span></span></span><span class="enter-label">입장하기 <span aria-hidden="true">↗</span></span></span>
     </button>
     <button class="video-control" id="video-toggle" type="button" aria-controls="campus-video" aria-label="영상 재생"><span aria-hidden="true">▶</span></button>
@@ -155,7 +155,6 @@
   function setupVideo() {
     const video = document.querySelector('#campus-video');
     const frame = video.closest('.video-window');
-    const ambient = frame.querySelector('.library-ambient');
     const toggle = document.querySelector('#video-toggle');
     const status = document.querySelector('#media-status');
     const listeners = new AbortController();
@@ -165,20 +164,18 @@
     let userRequested = false;
 
     function syncButton() {
-      const playing = !(holding ? ambient : video).paused;
-      const name = holding
-        ? (playing ? '빛과 그림자 일시정지' : '빛과 그림자 재생')
-        : (playing ? '영상 일시정지' : '영상 재생');
+      const playing = !holding && !video.paused;
+      const name = holding ? '영상 다시 재생' : (playing ? '영상 일시정지' : '영상 재생');
       toggle.setAttribute('aria-label', name);
       toggle.title = name;
       toggle.textContent = playing ? 'Ⅱ' : '▶';
     }
     function updatePlayback() {
-      const active = holding ? ambient : video;
+      if (holding) return;
       if (document.hidden || !onScreen || manuallyPaused || (motion.matches && !userRequested)) {
-        active.pause();
+        video.pause();
       } else {
-        active.play().then(() => { status.textContent = ''; }).catch(syncButton);
+        video.play().then(() => { status.textContent = ''; }).catch(syncButton);
       }
       syncButton();
     }
@@ -186,12 +183,10 @@
     video.addEventListener('ended', () => {
       holding = true;
       frame.classList.add('library-hold');
-      updatePlayback();
+      syncButton();
     }, options);
-    for (const item of [video, ambient]) {
-      item.addEventListener('play', syncButton, options);
-      item.addEventListener('pause', syncButton, options);
-    }
+    video.addEventListener('play', syncButton, options);
+    video.addEventListener('pause', syncButton, options);
     const failed = () => {
       video.hidden = true;
       toggle.disabled = true;
@@ -200,7 +195,12 @@
     video.addEventListener('error', failed, options);
     video.querySelector('source').addEventListener('error', failed, options);
     toggle.addEventListener('click', () => {
-      manuallyPaused = !(holding ? ambient : video).paused;
+      manuallyPaused = !holding && !video.paused;
+      if (holding) {
+        holding = false;
+        video.currentTime = 0;
+        frame.classList.remove('library-hold');
+      }
       userRequested = !manuallyPaused;
       updatePlayback();
     }, options);
@@ -215,7 +215,6 @@
       observer.disconnect();
       listeners.abort();
       video.pause();
-      ambient.pause();
     };
     updatePlayback();
   }

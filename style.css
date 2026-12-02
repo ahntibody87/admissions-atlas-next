@@ -115,7 +115,6 @@ body[data-view=intro]{overflow:hidden}body.landing-session #app{padding-top:0}bo
 /* Readable home title; focus remains visible for keyboard navigation. */
 .home-layout .home-intro h1{line-height:1.4}#home-title:focus,#page-title:focus{outline:none}
 
-.video-window .library-still,.video-window .library-ambient{opacity:0;pointer-events:none}
-.video-window.library-hold .library-still,.video-window.library-hold .library-ambient{opacity:1}
-.video-window .library-ambient{mask-image:linear-gradient(transparent 66%,black 72%)}
+.video-window .library-still{opacity:0;pointer-events:none}
+.video-window.library-hold .library-still{opacity:1}
 
