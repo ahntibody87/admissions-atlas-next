@@ -1,4 +1,4 @@
-import { requestMenuEntry } from '../assets/menu-access.mjs?v=20261202';
+import { requestMenuEntry } from '../assets/menu-access.mjs?v=20261202-school';
 
 const nav = document.querySelector('#site-nav');
 document.querySelector('.menu-toggle').addEventListener('click', event => {

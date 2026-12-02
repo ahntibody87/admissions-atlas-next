@@ -169,3 +169,71 @@ body[data-view=intro]{overflow:hidden}body.landing-session #app{padding-top:0}bo
 #access-submit { border-color: var(--blue); background: var(--blue); color: #fff; }
 #access-submit:disabled { opacity: .65; }
 
+
+/* The pin uses the same focal point as the cropped background on narrow screens. */
+.home-layout .home-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+  align-items: center;
+}
+.school-location {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.school-map {
+  position: relative;
+  height: clamp(144px, 21vh, 228px);
+}
+.school-map img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--map-x) var(--map-y);
+  mask-image: linear-gradient(90deg, transparent, #000b 23%, #000 51%, #000d 72%, transparent),
+              linear-gradient(transparent, #000c 12%, #000e 73%, transparent);
+  mask-composite: intersect;
+}
+.school-pin {
+  position: absolute;
+  left: var(--map-x);
+  top: var(--map-y);
+  transform: translate(-50%, -100%);
+}
+.school-pin svg { display: block; width: 26px; height: 36px; }
+.school-pin span {
+  position: absolute;
+  top: 2px;
+  left: calc(100% + 3px);
+  padding: 4px 10px;
+  border: 1px solid #c5d4e9;
+  border-radius: 20px;
+  background: white;
+  color: #214787;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.school-copy { padding-inline: clamp(4px, 1vw, 16px); color: #263b53; }
+.school-copy::before { content: ""; display: block; width: 21px; border-top: 2px solid var(--blue); margin-bottom: 15px; }
+.school-copy p { margin: 0; font-size: clamp(15px, 1.35vw, 19px); font-weight: 600; line-height: 1.55; letter-spacing: -.03em; }
+.school-copy small { display: block; margin-top: 15px; color: #52677b; font-size: 13px; font-weight: 400; }
+.map-credit { display: none; font-size: 10px; color: #576a7c; }
+body[data-view="home"] .map-credit, body[data-stage="home"][data-view="intro"] .map-credit { display: inline; }
+.map-credit a:hover, .map-credit a:focus-visible { text-decoration: underline; }
+@media (max-width: 850px) {
+  .home-layout .home-intro { grid-template-columns: 1fr; gap: 14px; }
+  .school-map { height: clamp(108px, 20vw, 148px); }
+  .school-copy { padding-inline: 6px 0; }
+  .school-copy small { font-size: 12px; margin-top: 8px; }
+  .school-copy::before { margin-bottom: 8px; }
+  .school-pin svg { width: 21px; height: 29px; }
+  .school-pin span { font-size: 11px; padding: 3px 7px; }
+}
+@media (max-width: 480px) {
+  .footer-inner .map-credit { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 360px) {
+  .school-pin span { left: auto; right: calc(100% + 3px); }
+}
