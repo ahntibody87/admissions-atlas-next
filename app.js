@@ -100,7 +100,7 @@ import { changedMenus } from './assets/menu-updates.mjs';
         <img src="${school.map}" width="1564" height="470" alt="반포 일대 한강과 학교 주변 지도">
         <span class="school-pin"><svg aria-hidden="true" viewBox="0 0 32 44"><path d="M16 42C12 36 1 23 1 16a15 15 0 0 1 30 0c0 7-11 20-15 26Z" fill="#1558ed" stroke="white" stroke-width="2"/><circle cx="16" cy="16" r="4.8" fill="white"/></svg><span>${school.name}</span></span>
       </div>
-      <div class="school-copy"><p>진학 상담을 준비하는<br>${school.name} 선생님들을 위해.</p><small>by 안영준(@ahntibody)</small></div>
+      <div class="school-copy"><p>진학 상담을 준비하는<br>${school.name} 선생님들을 위해</p><small>by 안영준(@ahntibody)</small></div>
     </aside>`;
   }
   function home(embedded=false) { return `<div class="page-wrap home-layout"><section class="home-intro"><div class="home-heading"><p class="eyebrow">AHNTIBODY'S ADMISSIONS ATLAS</p><h1 id="${embedded?'home-title':'page-title'}" tabindex="-1">필요한 입시 정보를<br>한곳에서 확인하세요.</h1><p class="lead">학생 맞춤형 진학 지도 플랫폼</p></div>${schoolLocation()}</section><section aria-labelledby="menu-title"><div class="section-top"><h2 id="menu-title">CONTENTS</h2><span>원하는 항목을 선택하세요</span></div><div class="menu-grid">${sections.map(s=>`<a class="menu-card" href="#${s.id}"><span class="index">${s.no}</span><h2>${s.name}</h2><p>${s.desc}</p><span class="card-end"><span${s.id==='simulation'?' class="soon"':''}>${s.meta}</span><b aria-hidden="true">↗</b></span></a>`).join('')}</div></section><section class="updates" aria-labelledby="updates-title"><h2 id="updates-title">최근 반영</h2><div class="updates-list" role="list">${updateRows()}</div></section></div>`; }
