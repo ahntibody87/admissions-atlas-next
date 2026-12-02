@@ -37,7 +37,7 @@ function createDialog() {
   element.setAttribute('aria-describedby', 'access-description');
   element.innerHTML = `<form>
     <h2 id="access-title">비밀번호 입력</h2>
-    <p id="access-description">진학 지도 도구를 이용하려면 비밀번호를 입력하세요.</p>
+    <p id="access-description">플랫폼을 이용하려면 비밀번호를 입력하세요.</p>
     <label for="access-password">비밀번호</label>
     <input id="access-password" name="password" type="password" autocomplete="current-password" maxlength="128" required autofocus aria-describedby="access-error">
     <p id="access-error" role="alert"></p>

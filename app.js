@@ -1,4 +1,4 @@
-import { closeMenuEntry, hasMenuEntry, isMenuEntryOpen, requestMenuEntry } from './assets/menu-access.mjs?v=20261202-school';
+import { closeMenuEntry, hasMenuEntry, isMenuEntryOpen, requestMenuEntry } from './assets/menu-access.mjs?v=20261202-platform';
 
 import { changedMenus } from './assets/menu-updates.mjs';
 
