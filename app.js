@@ -6,6 +6,7 @@
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let view = '', entering = false, entryTimer = null, touchStart = null, query = '';
   let manuallyPaused = false;
+  let disposeVideo = null;
   const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const external = (path, text, cls='') => `<a class="${cls}" href="${base}${path}">${text}</a>`;
   const sections = [
@@ -18,7 +19,7 @@
   function intro() { return `<section class="entrance" aria-labelledby="page-title">
     <div class="entrance-top"><div class="header-inner"><a class="brand" href="#intro" aria-label="ATAA 입장 화면">${brand()}</a><span>AHNTIBODY'S ADMISSIONS ATLAS</span></div></div>
     <button class="entry-surface" id="enter" type="button" aria-label="캠퍼스 영상 전체 화면으로 보기">
-      <span class="video-window"><img class="campus-poster" src="assets/campus.jpg" alt="" fetchpriority="high"><video id="campus-video" muted loop playsinline preload="metadata" poster="assets/campus.jpg" aria-hidden="true"><source src="assets/campus.mp4" type="video/mp4"></video>
+      <span class="video-window"><img class="campus-poster" src="assets/library-poster.jpg" alt="" fetchpriority="high"><video id="campus-video" muted playsinline preload="metadata" poster="assets/library-poster.jpg" aria-hidden="true"><source src="assets/library-walk.mp4" type="video/mp4"></video><img class="library-still" src="assets/library-still.jpg" alt=""><video class="library-ambient" src="assets/library-light.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
       <span class="entrance-copy"><span class="intro-title" id="page-title" role="heading" aria-level="1" tabindex="-1"><span>학생 맞춤형</span><span>진학 지도 플랫폼</span></span></span><span class="enter-label">입장하기 <span aria-hidden="true">↗</span></span></span>
     </button>
     <button class="video-control" id="video-toggle" type="button" aria-controls="campus-video" aria-label="영상 재생"><span aria-hidden="true">▶</span></button>
@@ -131,7 +132,7 @@
   }
   function render(shouldFocus=true) {
     clearTimeout(entryTimer);finishExpansion=null;entering=false;touchStart=null;touchConsumed=false;scrollLockUntil=0;
-    document.querySelector('video')?.pause();
+    disposeVideo?.(); disposeVideo = null;
     document.body.classList.remove('entering','expanded','landing-ready');
     const hash=location.hash.slice(1);view=views.includes(hash)?hash:'intro';
     stage=view==='intro'?'portrait':'home';
@@ -152,15 +153,71 @@
     if(shouldFocus)document.querySelector('#page-title').focus({preventScroll:true});
   }
   function setupVideo() {
-    const video=document.querySelector('#campus-video'),toggle=document.querySelector('#video-toggle'),status=document.querySelector('#media-status');
-    const sync=()=>{const name=video.paused?'영상 재생':'영상 일시정지';toggle.setAttribute('aria-label',name);toggle.title=name;toggle.innerHTML=`<span aria-hidden="true">${video.paused?'▶':'Ⅱ'}</span>`;};
-    const play=()=>video.play().then(()=>{status.textContent='';}).catch(()=>{if(!video.hidden)status.textContent='표지로 보고 있습니다. 재생 버튼을 누르거나 그대로 입장할 수 있습니다.';sync();});
-    video.addEventListener('play',sync);video.addEventListener('pause',sync);
-    const failed=()=>{video.hidden=true;toggle.disabled=true;toggle.setAttribute('aria-label','영상 재생 불가');status.textContent='영상을 불러오지 못했습니다. 표지를 눌러 입장할 수 있습니다.';};
-    video.addEventListener('error',failed);video.querySelector('source').addEventListener('error',failed);
-    video.addEventListener('loadeddata',()=>video.classList.add('ready'));
-    toggle.addEventListener('click',()=>{if(video.paused){manuallyPaused=false;play();}else{manuallyPaused=true;video.pause();}});
-    if(!motion.matches&&!manuallyPaused)play();else sync();
+    const video = document.querySelector('#campus-video');
+    const frame = video.closest('.video-window');
+    const ambient = frame.querySelector('.library-ambient');
+    const toggle = document.querySelector('#video-toggle');
+    const status = document.querySelector('#media-status');
+    const listeners = new AbortController();
+    const options = {signal: listeners.signal};
+    let holding = false;
+    let onScreen = true;
+    let userRequested = false;
+
+    function syncButton() {
+      const playing = !(holding ? ambient : video).paused;
+      const name = holding
+        ? (playing ? '빛과 그림자 일시정지' : '빛과 그림자 재생')
+        : (playing ? '영상 일시정지' : '영상 재생');
+      toggle.setAttribute('aria-label', name);
+      toggle.title = name;
+      toggle.textContent = playing ? 'Ⅱ' : '▶';
+    }
+    function updatePlayback() {
+      const active = holding ? ambient : video;
+      if (document.hidden || !onScreen || manuallyPaused || (motion.matches && !userRequested)) {
+        active.pause();
+      } else {
+        active.play().then(() => { status.textContent = ''; }).catch(syncButton);
+      }
+      syncButton();
+    }
+    video.addEventListener('loadeddata', () => video.classList.add('ready'), options);
+    video.addEventListener('ended', () => {
+      holding = true;
+      frame.classList.add('library-hold');
+      updatePlayback();
+    }, options);
+    for (const item of [video, ambient]) {
+      item.addEventListener('play', syncButton, options);
+      item.addEventListener('pause', syncButton, options);
+    }
+    const failed = () => {
+      video.hidden = true;
+      toggle.disabled = true;
+      status.textContent = '영상 표지를 눌러 입장할 수 있습니다.';
+    };
+    video.addEventListener('error', failed, options);
+    video.querySelector('source').addEventListener('error', failed, options);
+    toggle.addEventListener('click', () => {
+      manuallyPaused = !(holding ? ambient : video).paused;
+      userRequested = !manuallyPaused;
+      updatePlayback();
+    }, options);
+    motion.addEventListener('change', () => { userRequested = false; updatePlayback(); }, options);
+    document.addEventListener('visibilitychange', updatePlayback, options);
+    const observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      updatePlayback();
+    });
+    observer.observe(frame);
+    disposeVideo = () => {
+      observer.disconnect();
+      listeners.abort();
+      video.pause();
+      ambient.pause();
+    };
+    updatePlayback();
   }
   function enter() {
     if(stage!=='portrait'||entering||dialog.open)return;
@@ -227,7 +284,6 @@
       else if(stage==='expanded'){e.preventDefault();goHome();}
     }
   });
-  document.addEventListener('visibilitychange',()=>{const video=document.querySelector('video');if(!video)return;if(document.hidden)video.pause();else if(!motion.matches&&!manuallyPaused)video.play().catch(()=>{});});
   motion.addEventListener('change',()=>{if(motion.matches){document.querySelector('video')?.pause();finishExpansion?.();}});
   render(false);
 })();

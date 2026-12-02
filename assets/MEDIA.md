@@ -16,3 +16,7 @@
 - 기존 실사 캠퍼스 표지를 흐린 배경으로 재사용. 위 Pexels 이용 조건 적용, 새 외부 자산 요청 없음.
 - compass.svg: 프로젝트에서 직접 작성한 나침반 벡터. mark.svg는 같은 나침반의 호환 파일.
 - favicon-32.png / favicon.ico / apple-touch-icon.png: 같은 나침반 도형을 직접 그려 만든 북마크·홈 화면 아이콘. 외부 아이콘·상표 파일은 사용하지 않음.
+
+## 현재 입장 화면
+
+도서관 내부 이미지를 바탕으로 제작한 15초 영상은 `library-walk.mp4`입니다. 첫 장면과 마지막 장면은 각각 `library-poster.jpg`, `library-still.jpg`로 표시하며, 마지막 장면에서 바닥의 빛과 그림자는 `library-light.mp4`로 재생합니다.
