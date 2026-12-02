@@ -157,6 +157,10 @@ body[data-view=intro]{overflow:hidden}body.landing-session #app{padding-top:0}bo
   font: inherit;
   font-size: 16px;
 }
+#access-password:focus {
+  border-color: var(--blue);
+  outline: none;
+}
 #access-password[aria-invalid="true"] { border-color: #a32626; }
 #access-error { margin: 8px 0 0; color: #a32626; font-size: 14px; line-height: 1.5; }
 #access-error:empty { margin: 0; }
