@@ -69,10 +69,12 @@ vec3 bindings(vec2 p,vec3 base) {
  float row=(p.y-mix(level.x,level.y,along))/spacing;
  float index=floor(row);
  float v=fract(row);
- float pick=mod(bay*5.+index*7.+2.,18.);
- float strip=mod(pick,6.);
+ float strip=mod(bay*5.+index*7.+2.+floor(.47*bay),6.);
  float overhang=min(u,1.-u);
  float s=clamp((u-.035)/.93,0.,1.);
+ float variation=hash(vec2(bay+29.,index+8.));
+ if(variation>.5)s=1.-s;
+ s=s*(.85+.15*variation)+.15*(1.-variation)*hash(vec2(index,bay)+4.);
  float start=strip<1.?23.:strip<2.?754.:strip<3.?38.:strip<4.?769.:strip<5.?22.:750.;
  float end=strip<1.?754.:strip<2.?1535.:strip<3.?769.:strip<4.?1535.:strip<5.?750.:1535.;
  float y0=strip<2.?2.:strip<4.?333.:672.;
@@ -108,7 +110,7 @@ vec3 bindings(vec2 p,vec3 base) {
  c*=bounce*vec3(1.035,1.,.967);
  c+=vec3(.18,.132,.076)*spill;
  float ceiling=smoothstep(-1.,1.,p.y-(x-673.)*1.475);
- float toe=1.-smoothstep(3.177,3.20,row);
+ float toe=1.-smoothstep(3.186,3.22,row);
  if(row>=3.)c=vec3(.57,.324,.164)*(.70+.13*noise(vec2(x*.17,row*114.))+spill*.52+.23*smoothstep(3.,3.05,row)-.24*smoothstep(3.16,3.19,row));
  return mix(base,c,ceiling*toe*(1.-smoothstep(874.,875.,x)));
 }
@@ -125,12 +127,14 @@ vec3 readingRoom(vec2 p,vec3 base) {
  float strip=mod(5.*id.x+7.*id.y+floor(id.y*.5),6.);
  float sx=mod(strip,2.)*740.+33.;
  float sy=floor(strip*.5)*336.+6.;
- vec2 at=vec2(sx+f.x*717.,sy+f.y*327.)/vec2(1536.,1024.);
+ float run=544.+173.*hash(id+17.);
+ float pos=mix(f.x,1.-f.x,step(.5,hash(id+4.)));
+ vec2 at=vec2(sx+(717.-run)*hash(id+9.)+pos*run,sy+f.y*327.)/vec2(1536.,1024.);
  vec3 book=textureLod(shelves,at,clamp(log2(14.*941./size.y*(1.-.277*travel))-.52,0.,5.)).rgb;
  float gap=min(f.x,1.-f.x);
  float rail=min(f.y,1.-f.y);
  vec3 oak=vec3(.49,.285,.13)*(.87+.13*noise(p*.74)+.2*f.y);
- book*=vec3(.79,.735,.68)*(.78+.22*smoothstep(.04,.42,f.y))*(.83+.19*hash(id));
+ book*=vec3(.79,.735,.68)*(.61+.39*smoothstep(.04,.42,f.y))*(.83+.19*hash(id));
  book=mix(oak,book,smoothstep(.008,.035,gap)*smoothstep(.032,.083,rail));
  return mix(book,base,occlusion);
 }
@@ -140,7 +144,13 @@ vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
  float d=ray.x/(1.+eye*ray.x/195.);
  if(d<211.)return base;
  float y=ray.y/(1.+eye*ray.x/195.);
- float top= -179.-(d-211.)*1.071;
+ float top= -185.-(d-211.)*1.11;
+ // Extend the ceiling finish across the old column above the new reveal.
+ if(y<top+1.&&y>top-62.&&d<308.){
+  float patch=smoothstep(211.,219.,d)*(1.-smoothstep(277.,308.,d))*
+              smoothstep(top-62.,top-38.,y);
+  base=mix(base,sampleScene(vec2(1191.+.23*(d-211.),468.+y)),patch);
+ }
  float bottom=126.+(d-211.)*.707;
  if(y<top-2.||y>bottom+2.)return base;
  float glassBottom=.526*d;
@@ -149,29 +159,29 @@ vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
  float s=(unit-bay)*d/1560.;
  float w=.62/max(180.,ray.x*size.x/1672.);
  float grain=noise(vec2(d*2.8,y*.14));
- float face=.225+.037*grain+.033*clamp(y/d+.52,0.,1.);
+ float face=.166+.031*grain+.039*clamp(y/d+.52,0.,1.);
  vec3 frame=vec3(1.04,.98,.89)*face;
  // Narrow bronze return, gasket and a sunlit edge on the glazing bead.
- frame*=.58+.45*smoothstep(-.019,-.015,s)+.62*smoothstep(.002,.006,s);
+ frame*=.51+.49*smoothstep(-.019,-.015,s)+.88*smoothstep(.002,.006,s);
  frame*=1.-.46*smoothstep(.016,.019,s);
  frame+=vec3(.23,.2,.155)*exp(-abs(s-.013)*680.);
- vec2 view=vec2(.19,.49)+ray*(1.-.119*travel)/vec2(1370.,1040.);
+ vec2 view=vec2(.246,.434)+ray*(1.-.119*travel)/vec2(1370.,1040.);
  float breeze=wave(view*vec2(1140.,780.),seconds);
  vec3 green=textureLod(grove,view,0.).rgb;
  float leaf=smoothstep(.028,.16,green.g-green.b)*(1.-smoothstep(.79,.92,view.y));
  view+=leaf*vec2(.00094*breeze,.00051*sin(seconds*.8+view.x*43.+breeze));
  green=textureLod(grove,view,.24).rgb;
  float l=dot(green,vec3(.28,.60,.12));
- green=mix(vec3(l),green,.69)*vec3(1.05,1.01,1.)+vec3(.046,.035,.025);
+ green=mix(vec3(l),green,.68)*vec3(1.12,1.085,1.03)+vec3(.023,.017,.013);
  green+=leaf*(.018*breeze);
  vec3 reflection=sampleScene(vec2(clamp(1020.-d*1.15,1.,875.),468.+y*.96));
- float gloss=.09+.16*exp(-max(0.,d-211.)/115.);
+ float gloss=.065+.091*exp(-max(0.,d-211.)/115.);
  vec3 glass=mix(green,reflection,gloss);
- glass=mix(glass,vec3(.93,.94,.91),.094+gloss*.42);
+ glass=mix(glass,vec3(.93,.94,.91),.052+gloss*.36);
  glass+=vec3(.09,.078,.06)*exp(-abs(y/d+.34)*160.);
  float dist=max(-s-.027,s-.023);
  float border=min(y-top,glassBottom-y)/d;
- float aperture=smoothstep(-w,w,dist)*smoothstep(.007-w,.007+w,border);
+ float aperture=smoothstep(-w,w,dist)*smoothstep(.018-w,.018+w,border);
  vec3 result=mix(frame,glass,aperture);
  float scale=(y-glassBottom)/max(1.,bottom-glassBottom);
  if(scale>0.){
@@ -310,7 +320,7 @@ function fallbackStacks(books,grove){
     const pitch=x=>596+(875-x)*1.065-468+(1020-x)*.074;
     const u=(x-left)*pitch(right)/((right-left)*pitch(x));
     const edge=Math.min(u,1-u);
-    const pick=(bay*5+Math.floor(row)*7+92)%6;
+    const pick=(bay*5+Math.floor(row)*7+92+Math.floor(.47*bay))%6;
     const v=row-Math.floor(row);
     if(edge<.036||v>.973||v<.01)return oak(out,i,edge<.036 ? .84+u*.19:1);
     const shade=(.7+.3*Math.min(v*5,1))*(.63+.37*Math.min(edge*10,1));
@@ -321,11 +331,13 @@ function fallbackStacks(books,grove){
     const a=(x-901.5)/52.05,b=(y-387.5)/20.55,u=a%1,v=b%1;
     if(a<0||b<0||a>=5||b>=6)return;
     if(u<.025||u>.975||v<.06||v>.94)return oak(out,i,.82);
-    book(strips[((a|0)*5+(b|0)*7+(b/2|0))%6],u,v,.7,out,i);
+    const phase=(a|0)*3.73+(b|0)*2.26;
+    const pos=Math.sin(phase)>.0?u:1-u;
+    book(strips[((a|0)*5+(b|0)*7+(b/2|0))%6],.84*pos+.08*(1+Math.cos(phase)),v,.7,out,i);
   }
   function windowPane(dx,dy,k,out,i){
     const z=1+.277*k*dx/195,d=dx/z,y=dy/z;
-    const top=-179-(d-211)*1.071,bottom=126+(d-211)*.707;
+    const top=-185-(d-211)*1.11,bottom=126+(d-211)*.707;
     if(d<211||y<top||y>bottom)return;
     const n=1560*(1/211-1/d),s=(n-Math.round(n))*d/1560;
     if(y>.526*d){
@@ -337,7 +349,7 @@ function fallbackStacks(books,grove){
       const f=s<-.016 ? .64 : s<.003?1:s<.016?1.7:.78;
       out[i]=65*f;out[i+1]=61*f;out[i+2]=54*f;return;
     }
-    const u=(.19+dx*(1-.119*k)/1370)*1536,v=(.49+dy*(1-.119*k)/1040)*1024;
+    const u=(.246+dx*(1-.119*k)/1370)*1536,v=(.434+dy*(1-.119*k)/1040)*1024;
     const j=((u|0)+(v|0)*1536)*4;
     const l=(trees[j]*.28+trees[j+1]*.60+trees[j+2]*.12);
     for(let c=0;c<3;c++)out[i+c]=.54*trees[j+c]+.25*l+53-3*c;
