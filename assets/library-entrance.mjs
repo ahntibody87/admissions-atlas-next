@@ -48,9 +48,9 @@ float motes(vec2 q,float depth,float seed){
 vec3 shade(vec2 q){
  float t=seconds;
  float a=travel;
- vec2 vp=vec2(1035.,468.);
+ vec2 vp=vec2(1020.,468.);
  vec2 slope=q-vp+vec2(121.*a,0.);
- float depth=hull(max(-slope.x/159.,slope.x/205.),max(-slope.y/201.,slope.y/134.),.61);
+ float depth=hull(max(-slope.x/144.,slope.x/195.),max(-slope.y/232.,slope.y/154.),.16);
  float eye=.232*a;
  vec2 p=vp+slope/(1.+eye*hull(depth,1./(1.-eye),.37));
  vec3 c=sampleScene(p);
@@ -168,11 +168,11 @@ function software(canvas,source,type) {
       const out=frame.data, eye=.232*k, back=1/(1-eye);
       let i=0;
       for(let y=0;y<H;y++){
-        const dy=oy+(y+.5)/H*vy-468,yd=Math.max(-dy/201,dy/134);
+        const dy=oy+(y+.5)/H*vy-468,yd=Math.max(-dy/232,dy/154);
         for(let x=0;x<W;x++,i+=4){
-          const dx=ox+(x+.5)/W*vx-1035+121*k;
-          const d=1+eye*hull(hull(Math.max(-dx/159,dx/205),yd,.61),back,.37);
-          const u=Math.max(0,Math.min(1670.99,1034.5+dx/d)),v=Math.max(0,Math.min(939.99,467.5+dy/d));
+          const dx=ox+(x+.5)/W*vx-1020+121*k;
+          const d=1+eye*hull(hull(Math.max(-dx/144,dx/195),yd,.16),back,.37);
+          const u=Math.max(0,Math.min(1670.99,1019.5+dx/d)),v=Math.max(0,Math.min(939.99,467.5+dy/d));
           const j=((u|0)+(v|0)*1672)*4,fu=u-(u|0),fv=v-(v|0);
           for(let c=0;c<3;c++){
             const n=j+c;
