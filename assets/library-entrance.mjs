@@ -1,6 +1,6 @@
 // The camera stops once, but the light and dust keep their own clock.
 // Keep the clocks when returning to #intro within this document.
-const duration=15;
+const duration=20;
 let elapsed=0,total=0,manuallyPaused=false;
 const fragment=`#version 300 es
 precision highp float;
@@ -10,6 +10,7 @@ out vec4 pixel;
 uniform vec2 size;
 uniform sampler2D scene;
 uniform sampler2D titles;
+uniform sampler2D shelves;
 uniform float travel,seconds;
 const vec2 dim=vec2(1672.,941.);
 float hash(vec2 p){
@@ -45,23 +46,92 @@ float motes(vec2 q,float depth,float seed){
  float mask=smoothstep(240.,1310.,q.x+.32*q.y)*(1.-smoothstep(580.,910.,q.y));
  return (.11+.88*mask)*(.42+.58*smoothstep(70.,245.,q.y))*(.048+.89*power*power*power)*(.81*exp(-a/(rad*rad))+.117*exp(-a/(12.*rad*rad)));
 }
+// Project the higher resolution bindings directly into the shelf bays.
+// Each pair gives the horizontal extent, shelf height and spacing at both jambs.
+vec3 bindings(vec2 p,vec3 base) {
+ float x=p.x;
+ vec2 bounds,level,pitch;
+ float bay;
+ if(x<229.){bounds=vec2(-313.,229.);bay=0.;}
+ else if(x<532.){bounds=vec2(229.,532.);bay=1.;}
+ else if(x<647.){bounds=vec2(532.,647.);bay=2.;}
+ else if(x<726.){bounds=vec2(647.,726.);bay=3.;}
+ else if(x<776.){bounds=vec2(726.,776.);bay=4.;}
+ else if(x<811.){bounds=vec2(776.,811.);bay=5.;}
+ else {bounds=vec2(811.,835.);bay=6.;}
+ float along=(x-bounds.x)/(bounds.y-bounds.x);
+ level=vec2(388.)+bounds*.096;
+ pitch=(vec2(1003.)-bounds)*.314;
+ float spacing=mix(pitch.x,pitch.y,along);
+ float u=along*pitch.y/spacing;
+ float row=(p.y-mix(level.x,level.y,along))/spacing;
+ float index=floor(row);
+ float v=fract(row);
+ float pick=mod(bay*5.+index*7.+2.,18.);
+ float strip=mod(pick,6.);
+ float variant=floor(pick/6.);
+ float overhang=min(u,1.-u);
+ float s=clamp((u-.035)/.93,0.,1.);
+ float start=strip<1.?23.:strip<2.?754.:strip<3.?38.:strip<4.?769.:strip<5.?22.:750.;
+ float end=strip<1.?754.:strip<2.?1535.:strip<3.?769.:strip<4.?1535.:strip<5.?750.:1535.;
+ float y0=strip<2.?2.:strip<4.?333.:672.;
+ float y1=strip<2.?333.:strip<4.?672.:1015.;
+ vec2 uv=vec2(mix(start+1.,end-1.,s),mix(y0,y1,v))/vec2(1536.,1024.);
+ // Local derivatives prevent mipmap bleed between neighboring rows of the atlas.
+ vec2 dx=vec2((end-start)*pitch.x*pitch.y/(spacing*spacing*(bounds.y-bounds.x)*.93*1536.),0.);
+ vec2 dy=vec2(0.,(y1-y0)/(spacing*1024.));
+ float slope=(level.x-level.y+row*(pitch.x-pitch.y))/(bounds.y-bounds.x);
+ dx.y=dy.y*slope;
+ vec2 gx=dx*dFdx(p.x)+dy*dFdx(p.y),gy=dx*dFdy(p.x)+dy*dFdy(p.y);
+ float focus=1.01+smoothstep(755.,837.,x)*.54;
+ gx*=focus;
+ gy*=focus;
+ vec3 paper=textureGrad(shelves,uv,gx,gy).rgb;
+ vec2 small=vec2(1.,1./3.);
+ float foil=textureGrad(titles,(uv+vec2(0.,variant))*small,gx*small,gy*small).r;
+ float luma=dot(paper,vec3(.23,.65,.12));
+ vec3 pigment=mix(vec3(.93,.82,.59),vec3(.115,.08,.044),smoothstep(.39,.60,luma));
+ if(v>.81)pigment=vec3(.20,.14,.09);
+ vec3 c=mix(paper,pigment,foil*.87);
+ c=mix(c,vec3(dot(c,vec3(.27,.61,.12))),.17);
+ float bounce=.92+.09*hash(vec2(index,bay));
+ float shadow=.67+.33*smoothstep(.0,.23,v);
+ shadow*=.62+.38*smoothstep(.025,.103,overhang);
+ float lower=smoothstep(.957,.979,v)+1.-smoothstep(.01,.024,v);
+ vec3 timber=vec3(.60,.35,.16)*(.81+paper.g*.50);
+ c=mix(c*shadow,timber,lower);
+ if(overhang<.041){
+  float j=u<.5?u:u-1.;
+  float grain=noise(vec2(x*4.,p.y*.035));
+  float wood=.91+.14*grain+.09*sin(x*11.+.6*sin(p.y*.05));
+  wood*=.68+.31*smoothstep(-.036,-.023,j)+.32*smoothstep(.013,.031,j);
+  wood*=1.-.55*smoothstep(.032,.037,abs(j));
+  vec3 beam=vec3(.54,.303,.142)*wood;
+  c=mix(beam,c,smoothstep(.034,.040,overhang));
+ }
+ float spill=smoothstep(488.,755.,p.y)*(.27+.73*pow(.5+.5*sin(p.x*.065+p.y*.027),4.));
+ float pool=exp(-pow(abs((p.y-725.+(p.x-627.)*.74)/51.),2.));
+ spill+=pool*smoothstep(300.,700.,p.x)*(.83+.42*sin(p.x*.24));
+ c*=1.-.14*smoothstep(742.,834.,p.x);
+ c*=bounce*vec3(1.035,1.,.967);
+ c+=vec3(.18,.132,.076)*spill;
+ float ceiling=smoothstep(1.,6.,p.y-(x-659.)*1.378);
+ float toe=1.-smoothstep(3.,3.052,row);
+ if(row>=3.)c=vec3(.57,.324,.164)*(.94+.20*sin(x*.21)+spill*.48);
+ return mix(base,c,ceiling*toe*(1.-smoothstep(833.,835.,x)));
+}
 vec3 shade(vec2 q){
  float t=seconds;
  float a=travel;
  vec2 vp=vec2(1020.,468.);
  vec2 slope=q-vp+vec2(121.*a,0.);
  float depth=hull(max(-slope.x/144.,slope.x/195.),max(-slope.y/232.,slope.y/154.),.16);
- float eye=.232*a;
+ float eye=.277*a;
  vec2 p=vp+slope/(1.+eye*hull(depth,1./(1.-eye),.37));
  vec3 c=sampleScene(p);
  vec3 adj=.25*(sampleScene(p+vec2(.84,0))+sampleScene(p-vec2(.84,0))+sampleScene(p+vec2(0,.84))+sampleScene(p-vec2(0,.84)));
  c+=clamp((c-adj)*(.5+.42*a),vec3(-.046),vec3(.049));
- if(p.x<786.){
-  vec4 ink=texture(titles,p/vec2(800.,941.));
-  float inkcolor=mix(.965,.06,smoothstep(.34,.47,c.r*.32+c.g*.57+c.b*.11));
-  float alpha=ink.a*(.90-.16*smoothstep(522.,780.,p.x));
-  c=mix(c,vec3(inkcolor)*vec3(1.,.93,.79),alpha);
- }
+ if(p.x<835.)c=bindings(p,c);
  float pane=max(max(band(p.x,1536.,1612.),band(p.x,1647.,1673.)),max(band(p.x,1450.,1494.),band(p.x,1402.,1432.)));
  pane=max(pane,max(band(p.x,1314.,1328.),band(p.x,1346.,1358.)));
  pane*=1.-smoothstep(551.,591.,p.y);
@@ -102,7 +172,7 @@ vec3 render(vec2 xy){
 
 void main(){pixel=vec4(render(vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)),1.);}`;
 
-function hardware(canvas,source,type) {
+function hardware(canvas,source,type,books) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
   if(!gl)throw Error('WebGL2');
   const program=gl.createProgram();
@@ -124,7 +194,7 @@ function hardware(canvas,source,type) {
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
-  [source,type].forEach((im,i)=>{
+  [source,type,books].forEach((im,i)=>{
     gl.activeTexture(gl.TEXTURE0+i);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -133,29 +203,77 @@ function hardware(canvas,source,type) {
     if(aniso&&i)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
     gl.generateMipmap(gl.TEXTURE_2D);
-    gl.uniform1i(loc(i?'titles':'scene'),i);
+    gl.uniform1i(loc(['scene','titles','shelves'][i]),i);
   });
   const time=loc('seconds'),a=loc('travel'),sz=loc('size'),ratio=loc('aspect');
   return {draw(t,k,w,h){
     const opened=document.body.dataset.stage!=='portrait',cw=opened?window.innerWidth:w,ch=opened?Math.max(440,window.innerHeight):h;
-    const scale=Math.min(2,Math.max(1.12,window.devicePixelRatio),2860/cw,2048/ch,Math.sqrt(4200000/(cw*ch)));
+    const scale=Math.min(2,Math.max(1.25,window.devicePixelRatio),3840/cw,2304/ch,Math.sqrt(6500000/(cw*ch)));
     const W=Math.round(cw*scale),H=Math.round(ch*scale);
     if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;gl.viewport(0,0,W,H)}
     gl.uniform1f(time,t);gl.uniform1f(a,k);gl.uniform1f(ratio,w/h);gl.uniform2f(sz,W,H);
     gl.drawArrays(gl.TRIANGLES,0,3);
   },release(){gl.getExtension('WEBGL_lose_context')?.loseContext()}};
 }
-// A lower-resolution ray projection keeps the preview usable without hardware acceleration.
-function software(canvas,source,type) {
+// Keep the same bay and spine layout on devices without WebGL2.
+function fallbackStacks(type,books){
+  const tmp=document.createElement('canvas');
+  tmp.width=1536;tmp.height=3072;
+  const ink=tmp.getContext('2d',{willReadFrequently:true});
+  ink.drawImage(type,0,0);
+  const lines=ink.getImageData(0,0,1536,3072);
+  ink.drawImage(books,0,0);
+  const image=ink.getImageData(0,0,1536,1024).data;
+  const pixels=lines.data;
+  for(let i=0;i<pixels.length;i+=4){
+    const j=i%image.length;
+    const luma=.23*image[j]+.65*image[j+1]+.12*image[j+2];
+    const alpha=pixels[i]*.87/255;
+    const light=luma<121;
+    for(let ch=0;ch<3;ch++){
+      const pigment=light?231-ch*40:30-ch*8;
+      pixels[i+ch]=(image[j+ch]*(1-alpha)+pigment*alpha)*(1-.026*ch);
+    }
+  }
+  tmp.width=tmp.height=1;
+  const joints=[-313,229,532,647,726,776,811,835];
+  const strips=[[23,754,2,333],[754,1535,2,333],[38,769,333,672],[769,1535,333,672],[22,750,672,1015],[750,1535,672,1015]];
+  return (x,y,out,i)=>{
+    if(x>=835||y<(x-659)*1.378+3)return;
+    const row=(y-388-x*.096)/((1003-x)*.314);
+    if(row>=3)return;
+    let bay=0;while(x>=joints[bay+1])bay++;
+    const left=joints[bay],right=joints[bay+1];
+    const u=(x-left)*(1003-right)/((right-left)*(1003-x));
+    const edge=Math.min(u,1-u);
+    const pick=(bay*5+Math.floor(row)*7+92)%18;
+    const v=row-Math.floor(row);
+    if(edge<.036||v>.973||v<.01){
+      const f=edge<.036 ? .84+u*.19 : 1;
+      out[i]=136*f;out[i+1]=78*f;out[i+2]=39*f;return;
+    }
+    const strip=strips[pick%6];
+    const tx=strip[0]+1+(strip[1]-strip[0]-2)*(u-.035)/.93;
+    const ty=strip[2]+v*(strip[3]-strip[2])+Math.floor(pick/6)*1024;
+    const j=((tx|0)+(ty|0)*1536)*4,fx=tx%1,fy=ty%1;
+    const shade=(.7+.3*Math.min(v*5,1))*(.63+.37*Math.min(edge*10,1));
+    for(let c=0;c<3;c++){
+      const n=j+c;
+      out[i+c]=shade*((1-fy)*(pixels[n]*(1-fx)+pixels[n+4]*fx)+fy*(pixels[n+6144]*(1-fx)+pixels[n+6148]*fx));
+    }
+  };
+}
+function software(canvas,source,type,books) {
   const ctx=canvas.getContext('2d',{alpha:false}),buffer=document.createElement('canvas');
   buffer.width=1672;buffer.height=941;
   const b=buffer.getContext('2d',{willReadFrequently:true});
-  b.drawImage(source,0,0);b.drawImage(type,0,0,800,941);
+  b.drawImage(source,0,0);
+  const paint=fallbackStacks(type,books);
   const data=b.getImageData(0,0,1672,941).data;
   const hull=(a,b,k)=>Math.max(a,b)+Math.max(k-Math.abs(a-b),0)**2*.25/k;
   let last=-1,frame,W=0,H=0,lastRatio;
   return {draw(t,k,w,h){
-    const scale=Math.min(1.6,1440/w,1080/h,Math.sqrt(1080000/(w*h)));
+    const scale=Math.min(1.6,1920/w,1280/h,Math.sqrt(2073600/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale),aspect=w/h;
     if(!frame||width!==W||height!==H){
       canvas.width=W=width;canvas.height=H=height;
@@ -165,7 +283,7 @@ function software(canvas,source,type) {
     const ox=(1672-vx)*(.711-.118*k),oy=(941-vy)*.5;
     if(last!==k||lastRatio!==aspect){
       last=k;lastRatio=aspect;
-      const out=frame.data, eye=.232*k, back=1/(1-eye);
+      const out=frame.data, eye=.277*k, back=1/(1-eye);
       let i=0;
       for(let y=0;y<H;y++){
         const dy=oy+(y+.5)/H*vy-468,yd=Math.max(-dy/232,dy/154);
@@ -241,18 +359,19 @@ export function mountLibrary(motion){
     dead=true;cancelAnimationFrame(handle);obs.disconnect();res.disconnect();ac.abort();renderer?.release();
   };
   sync();
-  const source=frame.querySelector('img'),type=new Image();
-  type.src=new URL('./library-titles.png',import.meta.url).href;
+  const source=frame.querySelector('img'),type=new Image(),books=new Image();
+  type.src=new URL('./library-foil.png',import.meta.url).href;
+  books.src=new URL('./library-bindings.png',import.meta.url).href;
   function fallback(){
     if(dead)return;
     const fresh=canvas.cloneNode(false);
     canvas.replaceWith(fresh);canvas=fresh;
-    renderer=software(canvas,source,type);sync();
+    renderer=software(canvas,source,type,books);sync();
   }
-  Promise.all([source.decode(),type.decode()]).then(()=>{
+  Promise.all([source.decode(),type.decode(),books.decode()]).then(()=>{
     if(dead)return;
     try{
-      renderer=hardware(canvas,source,type);
+      renderer=hardware(canvas,source,type,books);
       canvas.addEventListener('webglcontextlost',fallback,{signal:ac.signal,once:true});
       sync();
     }catch(e){console.warn(e);fallback()}

@@ -162,7 +162,7 @@ import { changedMenus } from './assets/menu-updates.mjs';
     const canvas = document.querySelector('#campus-video');
     const button = document.querySelector('#video-toggle');
     button.disabled = true;
-    import('./assets/library-entrance.mjs?v=20261212-2').then(({mountLibrary}) => {
+    import('./assets/library-entrance.mjs?v=20261212-3').then(({mountLibrary}) => {
       if (!canvas.isConnected) return;
       disposeVideo = mountLibrary(motion);
       button.disabled = false;
