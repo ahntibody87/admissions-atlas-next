@@ -9,7 +9,7 @@ uniform float aspect;
 out vec4 pixel;
 uniform vec2 size;
 uniform sampler2D scene;
-uniform sampler2D titles;
+uniform sampler2D grove;
 uniform sampler2D shelves;
 uniform float travel,seconds;
 const vec2 dim=vec2(1672.,941.);
@@ -58,10 +58,12 @@ vec3 bindings(vec2 p,vec3 base) {
  else if(x<726.){bounds=vec2(647.,726.);bay=3.;}
  else if(x<776.){bounds=vec2(726.,776.);bay=4.;}
  else if(x<811.){bounds=vec2(776.,811.);bay=5.;}
- else {bounds=vec2(811.,835.);bay=6.;}
+ else if(x<835.){bounds=vec2(811.,835.);bay=6.;}
+ else if(x<855.){bounds=vec2(835.,855.);bay=7.;}
+ else {bounds=vec2(855.,875.);bay=8.;}
  float along=(x-bounds.x)/(bounds.y-bounds.x);
- level=vec2(388.)+bounds*.096;
- pitch=(vec2(1003.)-bounds)*.314;
+ level=vec2(468.)-(1020.-bounds)*.074;
+ pitch=(596.+(875.-bounds)*1.065-level)/3.19;
  float spacing=mix(pitch.x,pitch.y,along);
  float u=along*pitch.y/spacing;
  float row=(p.y-mix(level.x,level.y,along))/spacing;
@@ -69,7 +71,6 @@ vec3 bindings(vec2 p,vec3 base) {
  float v=fract(row);
  float pick=mod(bay*5.+index*7.+2.,18.);
  float strip=mod(pick,6.);
- float variant=floor(pick/6.);
  float overhang=min(u,1.-u);
  float s=clamp((u-.035)/.93,0.,1.);
  float start=strip<1.?23.:strip<2.?754.:strip<3.?38.:strip<4.?769.:strip<5.?22.:750.;
@@ -83,22 +84,13 @@ vec3 bindings(vec2 p,vec3 base) {
  float slope=(level.x-level.y+row*(pitch.x-pitch.y))/(bounds.y-bounds.x);
  dx.y=dy.y*slope;
  vec2 gx=dx*dFdx(p.x)+dy*dFdx(p.y),gy=dx*dFdy(p.x)+dy*dFdy(p.y);
- float focus=1.01+smoothstep(755.,837.,x)*.54;
- gx*=focus;
- gy*=focus;
- vec3 paper=textureGrad(shelves,uv,gx,gy).rgb;
- vec2 small=vec2(1.,1./3.);
- float foil=textureGrad(titles,(uv+vec2(0.,variant))*small,gx*small,gy*small).r;
- float luma=dot(paper,vec3(.23,.65,.12));
- vec3 pigment=mix(vec3(.93,.82,.59),vec3(.115,.08,.044),smoothstep(.39,.60,luma));
- if(v>.81)pigment=vec3(.20,.14,.09);
- vec3 c=mix(paper,pigment,foil*.87);
+ vec3 c=textureGrad(shelves,uv,gx*.81,gy*.81).rgb;
  c=mix(c,vec3(dot(c,vec3(.27,.61,.12))),.17);
  float bounce=.92+.09*hash(vec2(index,bay));
  float shadow=.67+.33*smoothstep(.0,.23,v);
  shadow*=.62+.38*smoothstep(.025,.103,overhang);
  float lower=smoothstep(.957,.979,v)+1.-smoothstep(.01,.024,v);
- vec3 timber=vec3(.60,.35,.16)*(.81+paper.g*.50);
+ vec3 timber=vec3(.60,.35,.16)*(.81+c.g*.50);
  c=mix(c*shadow,timber,lower);
  if(overhang<.041){
   float j=u<.5?u:u-1.;
@@ -115,10 +107,85 @@ vec3 bindings(vec2 p,vec3 base) {
  c*=1.-.14*smoothstep(742.,834.,p.x);
  c*=bounce*vec3(1.035,1.,.967);
  c+=vec3(.18,.132,.076)*spill;
- float ceiling=smoothstep(1.,6.,p.y-(x-659.)*1.378);
- float toe=1.-smoothstep(3.,3.052,row);
- if(row>=3.)c=vec3(.57,.324,.164)*(.94+.20*sin(x*.21)+spill*.48);
- return mix(base,c,ceiling*toe*(1.-smoothstep(833.,835.,x)));
+ float ceiling=smoothstep(-1.,1.,p.y-(x-673.)*1.475);
+ float toe=1.-smoothstep(3.177,3.20,row);
+ if(row>=3.)c=vec3(.57,.324,.164)*(.70+.13*noise(vec2(x*.17,row*114.))+spill*.52+.23*smoothstep(3.,3.05,row)-.24*smoothstep(3.16,3.19,row));
+ return mix(base,c,ceiling*toe*(1.-smoothstep(874.,875.,x)));
+}
+// The last two bays and the shelves behind the reading table use the
+// same source resolution as the foreground. Keep the stacks on the desk.
+vec3 readingRoom(vec2 p,vec3 base) {
+ vec2 uv=(p-vec2(901.5,387.5))/vec2(52.05,20.55);
+ if(uv.x<0.||uv.x>=5.||uv.y<0.||uv.y>=6.)return base;
+ float occlusion=smoothstep(489.,491.,p.y)*band(p.x,975.,1020.);
+ occlusion=max(occlusion,smoothstep(494.,496.,p.y)*band(p.x,1033.,1083.));
+ occlusion=max(occlusion,smoothstep(500.,502.,p.y)*band(p.x,1092.,1132.));
+ occlusion=max(occlusion,smoothstep(504.,506.,p.y)*band(p.x,955.,1149.));
+ vec2 id=floor(uv),f=fract(uv);
+ float strip=mod(5.*id.x+7.*id.y+floor(id.y*.5),6.);
+ float sx=mod(strip,2.)*740.+33.;
+ float sy=floor(strip*.5)*336.+6.;
+ vec2 at=vec2(sx+f.x*717.,sy+f.y*327.)/vec2(1536.,1024.);
+ vec3 book=textureLod(shelves,at,clamp(log2(14.*941./size.y*(1.-.277*travel))-.52,0.,5.)).rgb;
+ float gap=min(f.x,1.-f.x);
+ float rail=min(f.y,1.-f.y);
+ vec3 oak=vec3(.49,.285,.13)*(.87+.13*noise(p*.74)+.2*f.y);
+ book*=vec3(.79,.735,.68)*(.78+.22*smoothstep(.04,.42,f.y))*(.83+.19*hash(id));
+ book=mix(oak,book,smoothstep(.008,.035,gap)*smoothstep(.032,.083,rail));
+ return mix(book,base,occlusion);
+}
+// Ray-plane intersections for the recessed glazing. The room and the
+// trees beyond it have different depths, so the view shifts behind the bars.
+vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
+ float d=ray.x/(1.+eye*ray.x/195.);
+ if(d<211.)return base;
+ float y=ray.y/(1.+eye*ray.x/195.);
+ float top= -179.-(d-211.)*1.071;
+ float bottom=126.+(d-211.)*.707;
+ if(y<top-2.||y>bottom+2.)return base;
+ float glassBottom=.526*d;
+ float unit=1560.*(1./211.-1./d);
+ float bay=floor(unit+.5);
+ float s=(unit-bay)*d/1560.;
+ float w=.62/max(180.,ray.x*size.x/1672.);
+ float grain=noise(vec2(d*2.8,y*.14));
+ float face=.225+.037*grain+.033*clamp(y/d+.52,0.,1.);
+ vec3 frame=vec3(1.04,.98,.89)*face;
+ // Narrow bronze return, gasket and a sunlit edge on the glazing bead.
+ frame*=.58+.45*smoothstep(-.019,-.015,s)+.62*smoothstep(.002,.006,s);
+ frame*=1.-.46*smoothstep(.016,.019,s);
+ frame+=vec3(.23,.2,.155)*exp(-abs(s-.013)*680.);
+ vec2 view=vec2(.19,.49)+ray*(1.-.119*travel)/vec2(1370.,1040.);
+ float breeze=wave(view*vec2(1140.,780.),seconds);
+ vec3 green=textureLod(grove,view,0.).rgb;
+ float leaf=smoothstep(.028,.16,green.g-green.b)*(1.-smoothstep(.79,.92,view.y));
+ view+=leaf*vec2(.00094*breeze,.00051*sin(seconds*.8+view.x*43.+breeze));
+ green=textureLod(grove,view,.24).rgb;
+ float l=dot(green,vec3(.28,.60,.12));
+ green=mix(vec3(l),green,.69)*vec3(1.05,1.01,1.)+vec3(.046,.035,.025);
+ green+=leaf*(.018*breeze);
+ vec3 reflection=sampleScene(vec2(clamp(1020.-d*1.15,1.,875.),468.+y*.96));
+ float gloss=.09+.16*exp(-max(0.,d-211.)/115.);
+ vec3 glass=mix(green,reflection,gloss);
+ glass=mix(glass,vec3(.93,.94,.91),.094+gloss*.42);
+ glass+=vec3(.09,.078,.06)*exp(-abs(y/d+.34)*160.);
+ float dist=max(-s-.027,s-.023);
+ float border=min(y-top,glassBottom-y)/d;
+ float aperture=smoothstep(-w,w,dist)*smoothstep(.007-w,.007+w,border);
+ vec3 result=mix(frame,glass,aperture);
+ float scale=(y-glassBottom)/max(1.,bottom-glassBottom);
+ if(scale>0.){
+  float joint=exp(-abs(s)*509.);
+  float polish=.87+.04*noise(vec2(p.x*.94,p.y*2.2))-.17*joint;
+  vec3 stone=mix(vec3(.79,.724,.633),glass,.19)*polish;
+  stone*=.73+.28*smoothstep(0.,.36,scale);
+  stone*=1.-.29*(1.-smoothstep(.016,.029,abs(s)))*(1.-scale);
+  stone+=vec3(.144,.127,.097)*exp(-abs(scale-.53)*72.);
+  vec3 riser=vec3(.46,.354,.265)*(.86+.13*grain-.29*joint-.26*scale);
+  result=mix(stone,riser,smoothstep(.54,.58,scale));
+ }
+ float edge=min(min(y-top,bottom-y),d-211.);
+ return mix(base,result,smoothstep(-.55,.64,edge));
 }
 vec3 shade(vec2 q){
  float t=seconds;
@@ -131,17 +198,12 @@ vec3 shade(vec2 q){
  vec3 c=sampleScene(p);
  vec3 adj=.25*(sampleScene(p+vec2(.84,0))+sampleScene(p-vec2(.84,0))+sampleScene(p+vec2(0,.84))+sampleScene(p-vec2(0,.84)));
  c+=clamp((c-adj)*(.5+.42*a),vec3(-.046),vec3(.049));
- if(p.x<835.)c=bindings(p,c);
- float pane=max(max(band(p.x,1536.,1612.),band(p.x,1647.,1673.)),max(band(p.x,1450.,1494.),band(p.x,1402.,1432.)));
- pane=max(pane,max(band(p.x,1314.,1328.),band(p.x,1346.,1358.)));
- pane*=1.-smoothstep(551.,591.,p.y);
- if(pane>.0){
-  float w=wave(p,t);
-  float leaf=smoothstep(.035,.12,c.g-c.b)*smoothstep(.31,.60,c.g)*(1.-smoothstep(.074,.172,c.r-c.g));
-  float g=.5+.5*sin(t*.68+p.y*.064+.56*w);
-  vec3 foliage=sampleScene(p+vec2(2.05*w+.5*sin(t*1.34+p.y*.06),.76*cos(t*1.27+p.x*.073)+.49*w));
-  c=mix(c,foliage*(.96+.068*g+.041*w),leaf*pane*.85);
+ if(slope.x<0.){
+  vec2 wall=vp+slope/(1.-eye*slope.x/144.);
+  if(wall.x<875.)c=bindings(wall,c);
  }
+ c=readingRoom(p,c);
+ if(slope.x>210.)c=windows(slope,p,c,eye);
  float floorArea=smoothstep(598.,668.,p.y)*smoothstep(5.,53.,p.x-875.+(p.y-594.)*.943)*(1.-smoothstep(-35.,-5.,p.x-1241.-(p.y-608.)*1.58));
  if(floorArea>.001){
   vec2 uv=vec2((p.x-1045.)/(p.y-468.),373./(p.y-468.))*192.;
@@ -172,7 +234,7 @@ vec3 render(vec2 xy){
 
 void main(){pixel=vec4(render(vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)),1.);}`;
 
-function hardware(canvas,source,type,books) {
+function hardware(canvas,source,grove,books) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
   if(!gl)throw Error('WebGL2');
   const program=gl.createProgram();
@@ -194,7 +256,7 @@ function hardware(canvas,source,type,books) {
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
-  [source,type,books].forEach((im,i)=>{
+  [source,grove,books].forEach((im,i)=>{
     gl.activeTexture(gl.TEXTURE0+i);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -203,7 +265,7 @@ function hardware(canvas,source,type,books) {
     if(aniso&&i)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
     gl.generateMipmap(gl.TEXTURE_2D);
-    gl.uniform1i(loc(['scene','titles','shelves'][i]),i);
+    gl.uniform1i(loc(['scene','grove','shelves'][i]),i);
   });
   const time=loc('seconds'),a=loc('travel'),sz=loc('size'),ratio=loc('aspect');
   return {draw(t,k,w,h){
@@ -216,59 +278,78 @@ function hardware(canvas,source,type,books) {
   },release(){gl.getExtension('WEBGL_lose_context')?.loseContext()}};
 }
 // Keep the same bay and spine layout on devices without WebGL2.
-function fallbackStacks(type,books){
+function fallbackStacks(books,grove){
   const tmp=document.createElement('canvas');
-  tmp.width=1536;tmp.height=3072;
+  tmp.width=1536;tmp.height=1024;
   const ink=tmp.getContext('2d',{willReadFrequently:true});
-  ink.drawImage(type,0,0);
-  const lines=ink.getImageData(0,0,1536,3072);
-  ink.drawImage(books,0,0);
-  const image=ink.getImageData(0,0,1536,1024).data;
-  const pixels=lines.data;
-  for(let i=0;i<pixels.length;i+=4){
-    const j=i%image.length;
-    const luma=.23*image[j]+.65*image[j+1]+.12*image[j+2];
-    const alpha=pixels[i]*.87/255;
-    const light=luma<121;
-    for(let ch=0;ch<3;ch++){
-      const pigment=light?231-ch*40:30-ch*8;
-      pixels[i+ch]=(image[j+ch]*(1-alpha)+pigment*alpha)*(1-.026*ch);
-    }
-  }
+  const read=im=>{ink.drawImage(im,0,0);return ink.getImageData(0,0,1536,1024).data};
+  const pixels=read(books),trees=read(grove);
   tmp.width=tmp.height=1;
-  const joints=[-313,229,532,647,726,776,811,835];
+  const joints=[-313,229,532,647,726,776,811,835,855,875];
   const strips=[[23,754,2,333],[754,1535,2,333],[38,769,333,672],[769,1535,333,672],[22,750,672,1015],[750,1535,672,1015]];
-  return (x,y,out,i)=>{
-    if(x>=835||y<(x-659)*1.378+3)return;
-    const row=(y-388-x*.096)/((1003-x)*.314);
-    if(row>=3)return;
-    let bay=0;while(x>=joints[bay+1])bay++;
-    const left=joints[bay],right=joints[bay+1];
-    const u=(x-left)*(1003-right)/((right-left)*(1003-x));
-    const edge=Math.min(u,1-u);
-    const pick=(bay*5+Math.floor(row)*7+92)%18;
-    const v=row-Math.floor(row);
-    if(edge<.036||v>.973||v<.01){
-      const f=edge<.036 ? .84+u*.19 : 1;
-      out[i]=136*f;out[i+1]=78*f;out[i+2]=39*f;return;
-    }
-    const strip=strips[pick%6];
-    const tx=strip[0]+1+(strip[1]-strip[0]-2)*(u-.035)/.93;
-    const ty=strip[2]+v*(strip[3]-strip[2])+Math.floor(pick/6)*1024;
+  function book(strip,u,v,shade,out,i){
+    const tx=strip[0]+1+(strip[1]-strip[0]-2)*u;
+    const ty=strip[2]+v*(strip[3]-strip[2]);
     const j=((tx|0)+(ty|0)*1536)*4,fx=tx%1,fy=ty%1;
-    const shade=(.7+.3*Math.min(v*5,1))*(.63+.37*Math.min(edge*10,1));
     for(let c=0;c<3;c++){
       const n=j+c;
       out[i+c]=shade*((1-fy)*(pixels[n]*(1-fx)+pixels[n+4]*fx)+fy*(pixels[n+6144]*(1-fx)+pixels[n+6148]*fx));
     }
-  };
+  }
+  function oak(out,i,f){
+    out[i]=136*f;out[i+1]=78*f;out[i+2]=39*f;
+  }
+  function paint(x,y,out,i){
+    if(x>=875||y<(x-673)*1.475)return;
+    const level=468-(1020-x)*.074;
+    const row=(y-level)*3.19/(596+(875-x)*1.065-level);
+    if(row>=3.19)return;
+    if(row>=3)return oak(out,i,.93);
+    let bay=0;while(x>=joints[bay+1])bay++;
+    const left=joints[bay],right=joints[bay+1];
+    const pitch=x=>596+(875-x)*1.065-468+(1020-x)*.074;
+    const u=(x-left)*pitch(right)/((right-left)*pitch(x));
+    const edge=Math.min(u,1-u);
+    const pick=(bay*5+Math.floor(row)*7+92)%6;
+    const v=row-Math.floor(row);
+    if(edge<.036||v>.973||v<.01)return oak(out,i,edge<.036 ? .84+u*.19:1);
+    const shade=(.7+.3*Math.min(v*5,1))*(.63+.37*Math.min(edge*10,1));
+    book(strips[pick],(u-.035)/.93,v,shade,out,i);
+  }
+  function rear(x,y,out,i){
+    if(y>505&&x>955&&x<1149||y>490&&x>975&&x<1020||y>495&&x>1033&&x<1083||y>500&&x>1092&&x<1132)return;
+    const a=(x-901.5)/52.05,b=(y-387.5)/20.55,u=a%1,v=b%1;
+    if(a<0||b<0||a>=5||b>=6)return;
+    if(u<.025||u>.975||v<.06||v>.94)return oak(out,i,.82);
+    book(strips[((a|0)*5+(b|0)*7+(b/2|0))%6],u,v,.7,out,i);
+  }
+  function windowPane(dx,dy,k,out,i){
+    const z=1+.277*k*dx/195,d=dx/z,y=dy/z;
+    const top=-179-(d-211)*1.071,bottom=126+(d-211)*.707;
+    if(d<211||y<top||y>bottom)return;
+    const n=1560*(1/211-1/d),s=(n-Math.round(n))*d/1560;
+    if(y>.526*d){
+      const h=(y-.526*d)/(bottom-.526*d);
+      const f=(Math.abs(s)<.022 ? .76 : 1)*(h<.55?1:.51);
+      out[i]=186*f;out[i+1]=165*f;out[i+2]=142*f;return;
+    }
+    if((s>=-.027&&s<=.023)||y<top+.007*d||y>.519*d){
+      const f=s<-.016 ? .64 : s<.003?1:s<.016?1.7:.78;
+      out[i]=65*f;out[i+1]=61*f;out[i+2]=54*f;return;
+    }
+    const u=(.19+dx*(1-.119*k)/1370)*1536,v=(.49+dy*(1-.119*k)/1040)*1024;
+    const j=((u|0)+(v|0)*1536)*4;
+    const l=(trees[j]*.28+trees[j+1]*.60+trees[j+2]*.12);
+    for(let c=0;c<3;c++)out[i+c]=.54*trees[j+c]+.25*l+53-3*c;
+  }
+  return {paint,rear,windowPane};
 }
-function software(canvas,source,type,books) {
+function software(canvas,source,grove,books) {
   const ctx=canvas.getContext('2d',{alpha:false}),buffer=document.createElement('canvas');
   buffer.width=1672;buffer.height=941;
   const b=buffer.getContext('2d',{willReadFrequently:true});
   b.drawImage(source,0,0);
-  const paint=fallbackStacks(type,books);
+  const {paint,rear,windowPane}=fallbackStacks(books,grove);
   const data=b.getImageData(0,0,1672,941).data;
   const hull=(a,b,k)=>Math.max(a,b)+Math.max(k-Math.abs(a-b),0)**2*.25/k;
   let last=-1,frame,W=0,H=0,lastRatio;
@@ -296,6 +377,11 @@ function software(canvas,source,type,books) {
             const n=j+c;
             out[i+c]=((1-fu)*data[n]+fu*data[n+4])*(1-fv)+((1-fu)*data[n+6688]+fu*data[n+6692])*fv;
           }
+          if(dx< -145){
+            const z=1-eye*dx/144;
+            paint(1020+dx/z,468+dy/z,out,i);
+          }else if(dx>210)windowPane(dx,dy,k,out,i);
+          if(u>900&&u<1162&&v>386&&v<512)rear(u+.5,v+.5,out,i);
         }
       }
     }
@@ -359,19 +445,19 @@ export function mountLibrary(motion){
     dead=true;cancelAnimationFrame(handle);obs.disconnect();res.disconnect();ac.abort();renderer?.release();
   };
   sync();
-  const source=frame.querySelector('img'),type=new Image(),books=new Image();
-  type.src=new URL('./library-foil.png',import.meta.url).href;
+  const source=frame.querySelector('img'),grove=new Image(),books=new Image();
+  grove.src=new URL('./library-grove.jpg',import.meta.url).href;
   books.src=new URL('./library-bindings.png',import.meta.url).href;
   function fallback(){
     if(dead)return;
     const fresh=canvas.cloneNode(false);
     canvas.replaceWith(fresh);canvas=fresh;
-    renderer=software(canvas,source,type,books);sync();
+    renderer=software(canvas,source,grove,books);sync();
   }
-  Promise.all([source.decode(),type.decode(),books.decode()]).then(()=>{
+  Promise.all([source.decode(),grove.decode(),books.decode()]).then(()=>{
     if(dead)return;
     try{
-      renderer=hardware(canvas,source,type,books);
+      renderer=hardware(canvas,source,grove,books);
       canvas.addEventListener('webglcontextlost',fallback,{signal:ac.signal,once:true});
       sync();
     }catch(e){console.warn(e);fallback()}
