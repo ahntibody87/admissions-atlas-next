@@ -147,9 +147,9 @@ vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
  float top= -185.-(d-211.)*1.11;
  // Extend the ceiling finish across the old column above the new reveal.
  if(y<top+1.&&y>top-62.&&d<308.){
-  float patch=smoothstep(211.,219.,d)*(1.-smoothstep(277.,308.,d))*
+  float ceilingBlend=smoothstep(211.,219.,d)*(1.-smoothstep(277.,308.,d))*
               smoothstep(top-62.,top-38.,y);
-  base=mix(base,sampleScene(vec2(1191.+.23*(d-211.),468.+y)),patch);
+  base=mix(base,sampleScene(vec2(1191.+.23*(d-211.),468.+y)),ceilingBlend);
  }
  float bottom=126.+(d-211.)*.707;
  if(y<top-2.||y>bottom+2.)return base;
