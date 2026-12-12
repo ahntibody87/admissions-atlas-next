@@ -237,8 +237,15 @@ body[data-view="home"] .map-credit, body[data-stage="home"][data-view="intro"] .
   .school-pin span { left: auto; right: calc(100% + 3px); }
 }
 
-/* Library entrance */
-.video-window canvas{position:absolute;inset:0;width:100%;height:100%;visibility:hidden;pointer-events:none}
+/* Wait for the composited first frame. Keep the source as a failure-only fallback. */
+body[data-view="intro"]:not(.landing-session){background-color:#302d29}
+.video-window{background:transparent}
+.video-window img.campus-poster[hidden]{display:none}
+.video-window canvas{position:absolute;inset:0;width:100%;height:100%;visibility:hidden;opacity:0;pointer-events:none}
+.video-window[data-ready] canvas{visibility:visible;opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .video-window canvas{transition:opacity .18s ease-out}
+}
 .video-window img.campus-poster{object-position:71.1% 50%}
 .video-window::after{background:radial-gradient(ellipse at 50% 53%,rgba(20,14,8,.33),transparent 68%),linear-gradient(0deg,#160d083b,transparent 40%)}
 .entrance-copy .intro-title{text-shadow:0 2px 12px #170f0782,0 1px 3px #1c0e034a}

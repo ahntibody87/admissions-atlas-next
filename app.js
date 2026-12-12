@@ -22,7 +22,7 @@ import { changedMenus } from './assets/menu-updates.mjs';
   function intro() { return `<section class="entrance" aria-labelledby="page-title">
     <div class="entrance-top"><div class="header-inner"><a class="brand" href="#intro" aria-label="ATAA 입장 화면">${brand()}</a><span>AHNTIBODY'S ADMISSIONS ATLAS</span></div></div>
     <button class="entry-surface" id="enter" type="button" aria-label="도서관 영상 전체 화면으로 보기">
-      <span class="video-window"><img class="campus-poster" src="assets/library-daylight.png" alt="" fetchpriority="high"><canvas id="campus-video" aria-hidden="true"></canvas>
+      <span class="video-window"><img hidden class="campus-poster" src="assets/library-daylight.png" alt="" fetchpriority="high"><canvas id="campus-video" aria-hidden="true"></canvas>
       <span class="entrance-copy"><span class="intro-title" id="page-title" role="heading" aria-level="1" tabindex="-1"><span>학생 맞춤형</span><span>진학 지도 플랫폼</span></span></span><span class="enter-label">입장하기 <span aria-hidden="true">↗</span></span></span>
     </button>
     <button class="video-control" id="video-toggle" type="button" aria-controls="campus-video" aria-label="영상 재생"><span aria-hidden="true">▶</span></button>
@@ -162,11 +162,12 @@ import { changedMenus } from './assets/menu-updates.mjs';
     const canvas = document.querySelector('#campus-video');
     const button = document.querySelector('#video-toggle');
     button.disabled = true;
-    import('./assets/library-entrance.mjs?v=20261212-6').then(({mountLibrary}) => {
+    import('./assets/library-entrance.mjs?v=20261212-7').then(({mountLibrary}) => {
       if (!canvas.isConnected) return;
       disposeVideo = mountLibrary(motion);
-      button.disabled = false;
     }).catch(() => {
+      if (!canvas.isConnected) return;
+      canvas.parentElement.querySelector('.campus-poster').hidden = false;
       // Keep the poster and both navigation steps available if graphics cannot load.
       button.hidden = true;
     });

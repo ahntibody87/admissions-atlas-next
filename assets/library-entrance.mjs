@@ -142,8 +142,12 @@ vec3 readingRoom(vec2 p,vec3 base) {
 // trees beyond it have different depths, so the view shifts behind the bars.
 vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
  float d=ray.x/(1.+eye*ray.x/195.);
- if(d<211.)return base;
+ // The sill continues behind the end jamb all the way to the wooden door.
+ // Use the room projection for its end, and the wall projection for its rails.
+ if(p.x<1214.)return base;
  float y=ray.y/(1.+eye*ray.x/195.);
+ float glassBottom=.526*d;
+ if(d<211.&&y<glassBottom)return base;
  float top= -185.-(d-211.)*1.11;
  // Extend the ceiling finish across the old column above the new reveal.
  if(y<top+1.&&y>top-62.&&d<308.){
@@ -151,9 +155,8 @@ vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
               smoothstep(top-62.,top-38.,y);
   base=mix(base,sampleScene(vec2(1191.+.23*(d-211.),468.+y)),ceilingBlend);
  }
- float bottom=126.+(d-211.)*.707;
+ float bottom=.653*d;
  if(y<top-2.||y>bottom+2.)return base;
- float glassBottom=.526*d;
  float unit=1560.*(1./211.-1./d);
  float bay=floor(unit+.5);
  float s=(unit-bay)*d/1560.;
@@ -185,16 +188,19 @@ vec3 windows(vec2 ray,vec2 p,vec3 base,float eye){
  vec3 result=mix(frame,glass,aperture);
  float scale=(y-glassBottom)/max(1.,bottom-glassBottom);
  if(scale>0.){
-  float joint=exp(-abs(s)*509.);
+  float joint=step(.5,bay)*exp(-abs(s)*509.);
   float polish=.87+.04*noise(vec2(p.x*.94,p.y*2.2))-.17*joint;
-  vec3 stone=mix(vec3(.79,.724,.633),glass,.19)*polish;
+  float daylight=smoothstep(207.,224.,d);
+  vec3 stone=mix(vec3(.79,.724,.633),glass,.19*daylight)*polish;
+  stone*=.80+.20*smoothstep(1214.,1223.,p.x);
   stone*=.73+.28*smoothstep(0.,.36,scale);
   stone*=1.-.29*(1.-smoothstep(.016,.029,abs(s)))*(1.-scale);
   stone+=vec3(.144,.127,.097)*exp(-abs(scale-.53)*72.);
   vec3 riser=vec3(.46,.354,.265)*(.86+.13*grain-.29*joint-.26*scale);
   result=mix(stone,riser,smoothstep(.54,.58,scale));
+  result*=1.-.22*smoothstep(.88,1.,scale);
  }
- float edge=min(min(y-top,bottom-y),d-211.);
+ float edge=min(min(y-top,bottom-y),scale>=0.?p.x-1214.5:d-211.);
  return mix(base,result,smoothstep(-.55,.64,edge));
 }
 vec3 shade(vec2 q){
@@ -213,7 +219,7 @@ vec3 shade(vec2 q){
   if(wall.x<875.)c=bindings(wall,c);
  }
  c=readingRoom(p,c);
- if(slope.x>210.)c=windows(slope,p,c,eye);
+ if(slope.x>193.)c=windows(slope,p,c,eye);
  float floorArea=smoothstep(598.,668.,p.y)*smoothstep(5.,53.,p.x-875.+(p.y-594.)*.943)*(1.-smoothstep(-35.,-5.,p.x-1241.-(p.y-608.)*1.58));
  if(floorArea>.001){
   vec2 uv=vec2((p.x-1045.)/(p.y-468.),373./(p.y-468.))*192.;
@@ -335,14 +341,14 @@ function fallbackStacks(books,grove){
     const pos=Math.sin(phase)>.0?u:1-u;
     book(strips[((a|0)*5+(b|0)*7+(b/2|0))%6],.84*pos+.08*(1+Math.cos(phase)),v,.7,out,i);
   }
-  function windowPane(dx,dy,k,out,i){
+  function windowPane(dx,dy,k,out,i,roomX){
     const z=1+.277*k*dx/195,d=dx/z,y=dy/z;
-    const top=-185-(d-211)*1.11,bottom=126+(d-211)*.707;
-    if(d<211||y<top||y>bottom)return;
+    const top=-185-(d-211)*1.11,bottom=.653*d;
+    if(roomX<1214.5||(d<211&&y<.526*d)||y<top||y>bottom)return;
     const n=1560*(1/211-1/d),s=(n-Math.round(n))*d/1560;
-    if(y>.526*d){
+    if(y>=.526*d){
       const h=(y-.526*d)/(bottom-.526*d);
-      const f=(Math.abs(s)<.022 ? .76 : 1)*(h<.55?1:.51);
+      const f=(Math.abs(s)<.022 ? .76 : 1)*(h<.55?1:.51)*Math.min(1,.8+(roomX-1214.5)*.025);
       out[i]=186*f;out[i+1]=165*f;out[i+2]=142*f;return;
     }
     if((s>=-.027&&s<=.023)||y<top+.007*d||y>.519*d){
@@ -392,7 +398,7 @@ function software(canvas,source,grove,books) {
           if(dx< -145){
             const z=1-eye*dx/144;
             paint(1020+dx/z,468+dy/z,out,i);
-          }else if(dx>210)windowPane(dx,dy,k,out,i);
+          }else if(dx>193)windowPane(dx,dy,k,out,i,u+.5);
           if(u>900&&u<1162&&v>386&&v<512)rear(u+.5,v+.5,out,i);
         }
       }
@@ -437,7 +443,12 @@ export function mountLibrary(motion){
     const k=x<r?x*x/(2*r*(1-r)):x>1-r?1-(1-x)**2/(2*r*(1-r)):(x-r*.5)/(1-r);
     const box=frame.getBoundingClientRect();
     renderer.draw(total,k,box.width,box.height);
-    canvas.style.visibility='visible';dirty=false;
+    // Reveal only a fully drawn frame, never the uncomposited source.
+    if(!frame.hasAttribute('data-ready')){
+      frame.setAttribute('data-ready','');
+      button.disabled=false;
+    }
+    dirty=false;
     if(!paused)request();
   }
   function sync(){
@@ -460,11 +471,18 @@ export function mountLibrary(motion){
   const source=frame.querySelector('img'),grove=new Image(),books=new Image();
   grove.src=new URL('./library-grove.jpg',import.meta.url).href;
   books.src=new URL('./library-bindings.png',import.meta.url).href;
+  function posterOnly(){
+    if(dead)return;
+    button.hidden=true;
+    canvas.hidden=true;
+    source.hidden=false;
+  }
   function fallback(){
     if(dead)return;
     const fresh=canvas.cloneNode(false);
     canvas.replaceWith(fresh);canvas=fresh;
-    renderer=software(canvas,source,grove,books);sync();
+    try{renderer=software(canvas,source,grove,books);sync()}
+    catch{posterOnly()}
   }
   Promise.all([source.decode(),grove.decode(),books.decode()]).then(()=>{
     if(dead)return;
@@ -473,6 +491,6 @@ export function mountLibrary(motion){
       canvas.addEventListener('webglcontextlost',fallback,{signal:ac.signal,once:true});
       sync();
     }catch(e){console.warn(e);fallback()}
-  }).catch(()=>{if(!dead){button.hidden=true;canvas.hidden=true}});
+  }).catch(posterOnly);
   return dispose;
 }
