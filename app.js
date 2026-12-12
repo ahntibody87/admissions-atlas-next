@@ -9,7 +9,6 @@ import { changedMenus } from './assets/menu-updates.mjs';
   const views = ['intro','home','goals','archive','analysis','simulation'];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let view = '', entering = false, entryTimer = null, touchStart = null, query = '';
-  let manuallyPaused = false;
   let disposeVideo = null;
   const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const external = (path, text, cls='') => `<a class="${cls}" href="${base}${path}">${text}</a>`;
@@ -22,8 +21,8 @@ import { changedMenus } from './assets/menu-updates.mjs';
   const brand = () => '<img src="assets/compass.svg" alt="" width="40" height="40"><span>ATAA</span>';
   function intro() { return `<section class="entrance" aria-labelledby="page-title">
     <div class="entrance-top"><div class="header-inner"><a class="brand" href="#intro" aria-label="ATAA 입장 화면">${brand()}</a><span>AHNTIBODY'S ADMISSIONS ATLAS</span></div></div>
-    <button class="entry-surface" id="enter" type="button" aria-label="캠퍼스 영상 전체 화면으로 보기">
-      <span class="video-window"><img class="campus-poster" src="assets/library-poster.jpg" alt="" fetchpriority="high"><video id="campus-video" muted playsinline preload="metadata" poster="assets/library-poster.jpg" aria-hidden="true"><source src="assets/library-walk.mp4" type="video/mp4"></video><img class="library-still" src="assets/library-still.jpg" alt="">
+    <button class="entry-surface" id="enter" type="button" aria-label="도서관 영상 전체 화면으로 보기">
+      <span class="video-window"><img class="campus-poster" src="assets/library-daylight.png" alt="" fetchpriority="high"><canvas id="campus-video" aria-hidden="true"></canvas>
       <span class="entrance-copy"><span class="intro-title" id="page-title" role="heading" aria-level="1" tabindex="-1"><span>학생 맞춤형</span><span>진학 지도 플랫폼</span></span></span><span class="enter-label">입장하기 <span aria-hidden="true">↗</span></span></span>
     </button>
     <button class="video-control" id="video-toggle" type="button" aria-controls="campus-video" aria-label="영상 재생"><span aria-hidden="true">▶</span></button>
@@ -160,70 +159,17 @@ import { changedMenus } from './assets/menu-updates.mjs';
     if(shouldFocus)document.querySelector('#page-title').focus({preventScroll:true});
   }
   function setupVideo() {
-    const video = document.querySelector('#campus-video');
-    const frame = video.closest('.video-window');
-    const toggle = document.querySelector('#video-toggle');
-    const status = document.querySelector('#media-status');
-    const listeners = new AbortController();
-    const options = {signal: listeners.signal};
-    let holding = false;
-    let onScreen = true;
-    let userRequested = false;
-
-    function syncButton() {
-      const playing = !holding && !video.paused;
-      const name = holding ? '영상 다시 재생' : (playing ? '영상 일시정지' : '영상 재생');
-      toggle.setAttribute('aria-label', name);
-      toggle.title = name;
-      toggle.textContent = playing ? 'Ⅱ' : '▶';
-    }
-    function updatePlayback() {
-      if (holding) return;
-      if (document.hidden || !onScreen || manuallyPaused || (motion.matches && !userRequested)) {
-        video.pause();
-      } else {
-        video.play().then(() => { status.textContent = ''; }).catch(syncButton);
-      }
-      syncButton();
-    }
-    video.addEventListener('loadeddata', () => video.classList.add('ready'), options);
-    video.addEventListener('ended', () => {
-      holding = true;
-      frame.classList.add('library-hold');
-      syncButton();
-    }, options);
-    video.addEventListener('play', syncButton, options);
-    video.addEventListener('pause', syncButton, options);
-    const failed = () => {
-      video.hidden = true;
-      toggle.disabled = true;
-      status.textContent = '영상 표지를 눌러 입장할 수 있습니다.';
-    };
-    video.addEventListener('error', failed, options);
-    video.querySelector('source').addEventListener('error', failed, options);
-    toggle.addEventListener('click', () => {
-      manuallyPaused = !holding && !video.paused;
-      if (holding) {
-        holding = false;
-        video.currentTime = 0;
-        frame.classList.remove('library-hold');
-      }
-      userRequested = !manuallyPaused;
-      updatePlayback();
-    }, options);
-    motion.addEventListener('change', () => { userRequested = false; updatePlayback(); }, options);
-    document.addEventListener('visibilitychange', updatePlayback, options);
-    const observer = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
-      updatePlayback();
+    const canvas = document.querySelector('#campus-video');
+    const button = document.querySelector('#video-toggle');
+    button.disabled = true;
+    import('./assets/library-entrance.mjs?v=20261212-1').then(({mountLibrary}) => {
+      if (!canvas.isConnected) return;
+      disposeVideo = mountLibrary(motion);
+      button.disabled = false;
+    }).catch(() => {
+      // Keep the poster and both navigation steps available if graphics cannot load.
+      button.hidden = true;
     });
-    observer.observe(frame);
-    disposeVideo = () => {
-      observer.disconnect();
-      listeners.abort();
-      video.pause();
-    };
-    updatePlayback();
   }
   function enter() {
     if(stage!=='portrait'||entering||dialog.open)return;
@@ -249,7 +195,7 @@ import { changedMenus } from './assets/menu-updates.mjs';
     if((stage!=='expanded'&&!(stage==='home'&&document.querySelector('.entrance')))||dialog.open)return;
     stage='home';view='home';document.body.dataset.stage=stage;document.body.dataset.view='home';
     document.title='ATAA · 대입 나침반';scrollLockUntil=motion.matches?0:performance.now()+900;
-    // Preserve the exact video element and its playback position while scrolling.
+    // Preserve the entrance canvas and its camera position while scrolling.
     history.replaceState(null,'','#home');
     const panel=document.querySelector('#home-panel');
     window.scrollTo({top:panel.offsetTop,behavior:motion.matches?'instant':'smooth'});
@@ -309,6 +255,6 @@ import { changedMenus } from './assets/menu-updates.mjs';
       else if(stage==='expanded'){e.preventDefault();goHome();}
     }
   });
-  motion.addEventListener('change',()=>{if(motion.matches){document.querySelector('video')?.pause();finishExpansion?.();}});
+  motion.addEventListener('change',()=>{if(motion.matches){finishExpansion?.();}});
   route(false);
 })();
